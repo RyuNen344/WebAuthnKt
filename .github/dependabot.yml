@@ -25,35 +25,9 @@ updates:
       prefix: "deps(npm)"
 
   - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Tokyo"
-    commit-message:
-      prefix: "deps(github-actions)"
-
-  # https://github.com/dependabot/dependabot-core/issues/5137
-  - package-ecosystem: "github-actions"
-    directory: ".github/actions/gradle"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Tokyo"
-    commit-message:
-      prefix: "deps(github-actions)"
-
-  - package-ecosystem: "github-actions"
-    directory: ".github/actions/java"
-    schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Asia/Tokyo"
-    commit-message:
-      prefix: "deps(github-actions)"
-
-  - package-ecosystem: "github-actions"
-    directory: ".github/actions/npm"
+    directories:
+      - "/"
+      - ".github/actions/gradle"
     schedule:
       interval: "daily"
       time: "09:00"
