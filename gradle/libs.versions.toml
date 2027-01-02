@@ -1,5 +1,5 @@
 [versions]
-agp = "8.13.2"
+agp = "9.5.3"
 com-google-truth = "1.4.5"
 desugar_jdk_libs = "2.1.5"
 jackson-databind = "2.23.1"
