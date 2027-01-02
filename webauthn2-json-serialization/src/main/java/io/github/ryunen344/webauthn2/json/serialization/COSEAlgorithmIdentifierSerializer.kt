@@ -11,7 +11,7 @@ import kotlinx.serialization.encoding.Encoder
 class COSEAlgorithmIdentifierSerializer : KSerializer<COSEAlgorithmIdentifier> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor(
-            "io.github.ryunen344.webauthn2.json.serialization.AuthenticatorTransportSerializer",
+            "io.github.ryunen344.webauthn2.json.serialization.COSEAlgorithmIdentifierSerializer",
             PrimitiveKind.INT
         )
 
