@@ -22,7 +22,7 @@ tasks.register("jacoco", JacocoReport) {
         layout.buildDirectory.dir("generated/ksp/debug/kotlin"),
     )
     classDirectories.from.addAll(
-        layout.buildDirectory.dir("tmp/kotlin-classes/debug"),
+        layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"),
         layout.buildDirectory.dir("intermediates/javac/debug"),
     )
     executionData.from.addAll(
