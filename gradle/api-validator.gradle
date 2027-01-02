@@ -1,0 +1,47 @@
+import kotlinx.validation.KotlinApiBuildTask
+import kotlinx.validation.KotlinApiCompareTask
+
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath libs.kotlinx.binary.compatibility.validator
+    }
+}
+
+// BCV only hooks org.jetbrains.kotlin.android, not AGP's built-in Kotlin, so its tasks are registered here:
+// https://github.com/Kotlin/binary-compatibility-validator/issues/312
+configurations {
+    bcvRuntime {
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    bcvRuntime libs.asm
+    bcvRuntime libs.asm.tree
+    bcvRuntime libs.kotlin.metadata.jvm
+}
+
+def apiBuild = tasks.register("apiBuild", KotlinApiBuildTask) {
+    inputClassesDirs.from(tasks.named { it == "compileReleaseKotlin" })
+    outputApiFile = layout.buildDirectory.file("api/${project.name}.api")
+    runtimeClasspath.from(configurations.bcvRuntime)
+}
+
+def apiCheck = tasks.register("apiCheck", KotlinApiCompareTask) {
+    group = "verification"
+    projectApiFile = layout.projectDirectory.file("api/${project.name}.api")
+    generatedApiFile = apiBuild.flatMap { it.outputApiFile }
+}
+
+tasks.register("apiDump", Copy) {
+    from(apiBuild)
+    into(layout.projectDirectory.dir("api"))
+    mustRunAfter(apiCheck)
+}
+
+tasks.named("check") {
+    dependsOn(apiCheck)
+}
