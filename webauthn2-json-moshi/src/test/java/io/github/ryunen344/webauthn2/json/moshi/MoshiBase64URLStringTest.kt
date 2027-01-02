@@ -1,15 +1,12 @@
 package io.github.ryunen344.webauthn2.json.moshi
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import io.github.ryunen344.webauthn2.json.core.Base64URLString
 import io.github.ryunen344.webauthn2.json.core.Base64URLStringTest
 import io.github.ryunen344.webauthn2.json.core.test.runJsonTest
 import io.github.ryunen344.webauthn2.json.core.test.truth.assertJson
 import org.junit.Test
-import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
 class MoshiBase64URLStringTest : Base64URLStringTest() {
     @Test
     override fun testSerialize_givenEmptyString_thenEmptyString() = runJsonTest("Base64URLString-empty.json") {
