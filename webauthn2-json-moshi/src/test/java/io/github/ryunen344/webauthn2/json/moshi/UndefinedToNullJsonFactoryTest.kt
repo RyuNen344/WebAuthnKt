@@ -1,6 +1,5 @@
 package io.github.ryunen344.webauthn2.json.moshi
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
@@ -8,9 +7,7 @@ import com.squareup.moshi.Moshi
 import io.github.ryunen344.webauthn2.json.moshi.annotation.UndefinedToNull
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
 class UndefinedToNullJsonFactoryTest {
 
     private lateinit var moshi: Moshi

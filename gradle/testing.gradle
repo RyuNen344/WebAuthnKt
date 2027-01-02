@@ -1,19 +1,5 @@
 pluginManager.apply("jacoco")
 
-android {
-    defaultConfig {
-        testOptions.unitTests {
-            includeAndroidResources = true
-            all {
-                jacoco {
-                    includeNoLocationClasses = true
-                    excludes = ['jdk.internal.*']
-                }
-            }
-        }
-    }
-}
-
 androidComponents {
     beforeVariants(selector().withName("release")) { variantBuilder ->
         variantBuilder.enableAndroidTest = false
@@ -55,8 +41,6 @@ configurations.configureEach {
 }
 
 dependencies {
-    testImplementation libs.androidx.test.ext.junit
-    testImplementation libs.androidx.test.ext.truth
     testImplementation libs.com.google.truth.truth
     testImplementation libs.com.google.truth.extensions.truth.java8
     testImplementation libs.jackson.databind
@@ -64,5 +48,4 @@ dependencies {
     testImplementation libs.junit
     testImplementation libs.kotlin.test
     testImplementation libs.nl.jqno.equalsverifier.equalsverifier
-    testImplementation libs.org.robolectric.robolectric
 }

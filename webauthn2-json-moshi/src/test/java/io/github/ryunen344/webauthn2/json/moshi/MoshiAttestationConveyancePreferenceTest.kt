@@ -1,15 +1,12 @@
 package io.github.ryunen344.webauthn2.json.moshi
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import io.github.ryunen344.webauthn2.json.core.enum.AttestationConveyancePreference
 import io.github.ryunen344.webauthn2.json.core.enum.AttestationConveyancePreferenceTest
 import io.github.ryunen344.webauthn2.json.core.test.runJsonTest
 import io.github.ryunen344.webauthn2.json.core.test.truth.assertJson
 import org.junit.Test
-import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
 class MoshiAttestationConveyancePreferenceTest : AttestationConveyancePreferenceTest() {
 
     @Test
