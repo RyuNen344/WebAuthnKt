@@ -1,186 +1,61 @@
-import org.gradle.internal.component.local.model.DefaultProjectComponentSelector
-import org.gradle.internal.serialization.Cached
 import org.gradle.work.DisableCachingByDefault
-
-import java.lang.reflect.Method
-
-@DisableCachingByDefault(because = "Not worth caching")
-abstract class ResolveProjectClasspathDependenciesTask extends DefaultTask {
-
-    ResolveProjectClasspathDependenciesTask() {
-        group = "dependency"
-        description = "Resolve Project Classpath Dependencies"
-    }
-
-    @OutputFile
-    final abstract RegularFileProperty outputFile = project.objects.fileProperty().convention(
-        project.layout.buildDirectory.dir("reports").map { it.dir("dependency") }.map { it.file("resolved-classpath-dependencies.txt") }
-    )
-
-    @Internal
-    Cached<List<ResolvedComponentResult>> configurationResolvers = Cached.of {
-        project.getBuildscript().getConfigurations()
-            .named(ScriptHandler.CLASSPATH_CONFIGURATION).get()
-            .incoming.resolutionResult.allComponents
-            .collectMany { component ->
-                component.dependencies.findAll {
-                    !(it.getRequested() instanceof DefaultProjectComponentSelector)
-                }
-            }
-            .toList() as List<ResolvedComponentResult>
-    }
-
-    @TaskAction
-    void action() {
-        def outputFile = outputFile.get().asFile
-        if (outputFile.exists()) {
-            outputFile.delete()
-        }
-        outputFile.createNewFile()
-
-        def resolvedDependencies = configurationResolvers.get()
-            .findAll { !(it.getRequested() instanceof DefaultProjectComponentSelector) }
-            .unique { a, b -> a.toString() <=> b.toString() }
-            .sort { a -> a.toString() }
-
-        outputFile.withWriter { writer ->
-            resolvedDependencies.forEach { dependency ->
-                writer.writeLine("$dependency")
-            }
-        }
-    }
-}
-
-@DisableCachingByDefault(because = "Not worth caching")
-abstract class ResolveProjectDependencyTask extends DefaultTask {
-
-    ResolveProjectDependencyTask() {
-        group = "dependency"
-        description = "Resolve Project Dependencies"
-    }
-
-    @OutputFile
-    final abstract RegularFileProperty outputFile = project.objects.fileProperty().convention(
-        project.layout.buildDirectory.dir("reports").map { it.dir("dependency") }.map { it.file("resolved-dependencies.txt") }
-    )
-
-    @Internal
-    Cached<List<ResolvedComponentResult>> configurationResolvers = Cached.of {
-        getConfigurations().collectMany { configuration ->
-            configuration.incoming.resolutionResult.allComponents
-                .collectMany { component ->
-                    component.dependencies.findAll {
-                        !(it.getRequested() instanceof DefaultProjectComponentSelector)
-                    }
-                }
-                .toList()
-        } as List<ResolvedComponentResult>
-    }
-
-    @Internal
-    List<Configuration> getConfigurations() {
-        def canSafelyBeResolvedMethod = getCanSafelyBeResolvedMethod()
-        return project.configurations.findAll {
-            canSafelyBeResolved(canSafelyBeResolvedMethod, it)
-        }.toList()
-    }
-
-    @TaskAction
-    void action() {
-        def outputFile = outputFile.get().asFile
-        if (outputFile.exists()) {
-            outputFile.delete()
-        }
-        outputFile.createNewFile()
-
-        def resolvedDependencies = configurationResolvers.get()
-            .findAll { !(it.getRequested() instanceof DefaultProjectComponentSelector) }
-            .unique { a, b -> a.toString() <=> b.toString() }
-            .sort { a -> a.toString() }
-
-        outputFile.withWriter { writer ->
-            resolvedDependencies.forEach { dependency ->
-                writer.writeLine("$dependency")
-            }
-        }
-    }
-
-    static boolean canSafelyBeResolved(Method canSafelyBeResolvedMethod, Configuration configuration) {
-        if (canSafelyBeResolvedMethod != null) {
-            try {
-                return canSafelyBeResolvedMethod.invoke(configuration)
-            } catch (ReflectiveOperationException ignored) {
-                return false
-            }
-        }
-        return configuration.canBeResolved
-    }
-
-    static Method getCanSafelyBeResolvedMethod() {
-        try {
-            def dc = Class.forName("org.gradle.internal.deprecation.DeprecatableConfiguration")
-            return dc.getMethod("canSafelyBeResolved")
-        } catch (ReflectiveOperationException e) {
-            return null
-        }
-    }
-}
 
 @DisableCachingByDefault(because = "Not worth caching")
 abstract class ResolveAllDependenciesTask extends DefaultTask {
 
-    ResolveAllDependenciesTask() {
-        group = "dependency"
-        description = "Resolve All Project Dependencies"
-    }
+    @Input
+    abstract MapProperty<String, ResolvedComponentResult> getRootComponents()
 
     @OutputFile
-    final abstract RegularFileProperty outputFile = project.objects.fileProperty().convention(
-        project.layout.buildDirectory.dir("reports").map { it.dir("dependency") }.map { it.file("resolved-all-dependencies.txt") }
-    )
-
-    @InputFiles
-    final abstract ConfigurableFileCollection inputFiles = project.objects.fileCollection()
+    abstract RegularFileProperty getReportFile()
 
     @TaskAction
-    void action() {
-        def outputFile = outputFile.get().asFile
-        if (outputFile.exists()) {
-            outputFile.delete()
+    void resolve() {
+        def dependencies = rootComponents.get().values().collectMany { externalDependencies(it) }
+
+        def unresolved = dependencies.findAll { it instanceof UnresolvedDependencyResult }
+        if (!unresolved.isEmpty()) {
+            throw new GradleException("Could not resolve dependencies:\n${toLines(unresolved).join("\n")}")
         }
-        outputFile.createNewFile()
 
-        def inputFiles = inputFiles.files
-        if (inputFiles.isEmpty()) return
+        reportFile.get().asFile.text = toLines(dependencies).collect { "$it\n" }.join("")
+    }
 
-        def resolvedDependencies = inputFiles
-            .collect { file -> file.readLines() }
-            .flatten()
-            .unique()
-            .sort()
+    static List<String> toLines(Collection<DependencyResult> dependencies) {
+        return dependencies.collect { it.toString() }.toSet().sort()
+    }
 
-        outputFile.withWriter { writer ->
-            resolvedDependencies.forEach { dependency ->
-                writer.writeLine("$dependency")
-            }
+    static List<DependencyResult> externalDependencies(ResolvedComponentResult root) {
+        return reachableComponents(root)
+            .collectMany { it.dependencies }
+            .findAll { !(it.requested instanceof ProjectComponentSelector) }
+    }
+
+    static Set<ResolvedComponentResult> reachableComponents(ResolvedComponentResult root) {
+        def visited = new LinkedHashSet<ResolvedComponentResult>([root])
+        def queue = new ArrayDeque<ResolvedComponentResult>([root])
+        while (!queue.isEmpty()) {
+            queue.poll().dependencies
+                .findAll { it instanceof ResolvedDependencyResult }
+                .collect { it.selected }
+                .each { if (visited.add(it)) queue.add(it) }
         }
+        return visited
     }
 }
 
-gradle.projectsEvaluated {
-    def outputs = []
-    def resolveAllDepTask = gradle.rootProject.tasks.register("resolveAllDependencies", ResolveAllDependenciesTask)
-    gradle.allprojects { project ->
-        def resolveProjectClasspathTask = project.tasks.register("resolveProjectClasspathDependencies", ResolveProjectClasspathDependenciesTask)
-        def resolveProjectDependencyTask = project.tasks.register("resolveProjectDependencies", ResolveProjectDependencyTask)
-        outputs += resolveProjectClasspathTask.get().outputs.files.singleFile
-        outputs += resolveProjectDependencyTask.get().outputs.files.singleFile
-        resolveAllDepTask.configure {
-            dependsOn(resolveProjectClasspathTask)
-            dependsOn(resolveProjectDependencyTask)
+allprojects { target ->
+    target.tasks.register("resolveAllDependencies", ResolveAllDependenciesTask) {
+        group = "dependency"
+        description = "Resolves the buildscript classpath and all resolvable configurations of this project."
+        reportFile = target.layout.buildDirectory.file("reports/dependency/resolved-dependencies.txt")
+
+        target.buildscript.configurations.findAll { it.canBeResolved }.each {
+            rootComponents.put("buildscript:${it.name}".toString(), it.incoming.resolutionResult.rootComponent)
         }
-    }
-    resolveAllDepTask.configure {
-        inputFiles.from(outputs)
+        // signatures: deprecated for resolution, error in Gradle 9
+        target.configurations.findAll { it.canBeResolved && it.name != "signatures" }.each {
+            rootComponents.put(it.name, it.incoming.resolutionResult.rootComponent)
+        }
     }
 }
