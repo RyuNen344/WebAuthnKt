@@ -21,40 +21,21 @@ jobs:
       - uses: ./.github/actions/java
       - uses: gradle/actions/wrapper-validation@v6.4.1
       - uses: actions/dependency-review-action@v5
-      - name: check dependency graph(checksum)
-        shell: bash
-        run: |
-          ./gradlew --write-verification-metadata sha256 resolveAllDependencies testDebugUnitTest publishAndReleaseToMavenCentral --dry-run --no-configuration-cache --scan
-      - name: check verification-metadata.xml diff(checksum)
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          if [ -n "$(diff gradle/verification-metadata.xml gradle/verification-metadata.dryrun.xml)" ]; then
-            echo "::error::verification-metadata.xml must have updates. Please run check and commit the changes";
-            echo "::group::diff";
-            echo "$(diff gradle/verification-metadata.xml gradle/verification-metadata.dryrun.xml)";
-            echo "::endgroup::";
-            exit 1
-          else
-            echo "::notice::verification-metadata.xml is up-to-date";
-          fi
-      - name: check dependency graph(signature)
-        if: ${{ !cancelled() }}
+      - name: generate verification-metadata.dryrun.xml
         shell: bash
         run: |
           ./gradlew --write-verification-metadata pgp,sha256 resolveAllDependencies testDebugUnitTest publishAndReleaseToMavenCentral --dry-run --no-configuration-cache --scan
-      - name: check verification-metadata.xml diff(signature)
-        if: ${{ !cancelled() }}
+      - name: check verification-metadata.xml diff
         shell: bash
         run: |
-          if [ -n "$(diff gradle/verification-metadata.xml gradle/verification-metadata.dryrun.xml)" ]; then
-            echo "::error::verification-metadata.xml must have updates. Please run check and commit the changes";
+          if diff -u gradle/verification-metadata.xml gradle/verification-metadata.dryrun.xml > verification-metadata.diff; then
+            echo "::notice::verification-metadata.xml is up-to-date";
+          else
+            echo "::error::verification-metadata.xml must have updates. Please run './gradlew --write-verification-metadata pgp,sha256 --export-keys resolveAllDependencies', review the added keys and commit the changes";
             echo "::group::diff";
-            echo "$(diff gradle/verification-metadata.xml gradle/verification-metadata.dryrun.xml)";
+            cat verification-metadata.diff;
             echo "::endgroup::";
             exit 1
-          else
-            echo "::notice::verification-metadata.xml is up-to-date";
           fi
 
   publish:
